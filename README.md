@@ -17,3 +17,14 @@ For help getting started with Flutter development, view the
 samples, guidance on mobile development, and a full API reference.
 # -Music CO-Music-App
 A real-time shared music listening application built using Flutter.
+##  UI/UX Designs – Figma
+
+Music Co includes two design themes:
+
+###  Light Mode
+(https://www.figma.com/design/06XmsJQM2GVODPiBW9X1l1/Music-Light-mode?node-id=0-1)
+
+###  Dark Mode
+(https://www.figma.com/design/pLxYOG87suTfVsu5ldo6Cc/Music-Co-Dark?node-id=0-1)
+
+Both themes contain the application's UI screens and design components.

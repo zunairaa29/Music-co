@@ -17,7 +17,7 @@ void main() {
 
 class MusicCoApp extends StatefulWidget {
   const MusicCoApp({super.key});
-s
+
   @override
   State<MusicCoApp> createState() => _MusicCoAppState();
 }

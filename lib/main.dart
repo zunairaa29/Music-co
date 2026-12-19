@@ -1,17 +1,13 @@
-<<<<<<< HEAD
+import 'dart:async';
+
 import 'package:clerk_auth/clerk_auth.dart' show Persistor;
 import 'package:clerk_flutter/clerk_flutter.dart';
 import 'package:flutter/foundation.dart';
-=======
-import 'dart:async';
-
-import 'package:clerk_auth/clerk_auth.dart' as clerk;
-import 'package:clerk_flutter/clerk_flutter.dart';
->>>>>>> origin/main
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-<<<<<<< HEAD
+import 'core/app_theme.dart';
+import 'features/authentication/screens/splash_screen.dart';
 import 'features/authentication/services/supabase_auth_bridge.dart';
 import 'features/authentication/widgets/auth_gate.dart';
 
@@ -73,29 +69,9 @@ class _WebNoOpPersistor implements Persistor {
   Future<void> delete(String key) async {}
 }
 
-class MusicCoApp extends StatelessWidget {
-  const MusicCoApp({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return const MaterialApp(
-      title: 'Music Co',
-      home: AuthGate(),
-=======
-import 'core/app_theme.dart';
-import 'features/authentication/screens/splash_screen.dart';
-import 'features/authentication/screens/login_screen.dart';
-import 'features/home/screens/home_screen.dart';
-
-const clerkKey = String.fromEnvironment('CLERK_PUBLISHABLE_KEY');
-
-void main() {
-  runApp(const MusicCoApp());
-}
-
 class MusicCoApp extends StatefulWidget {
   const MusicCoApp({super.key});
-s
+
   @override
   State<MusicCoApp> createState() => _MusicCoAppState();
 }
@@ -105,19 +81,13 @@ class _MusicCoAppState extends State<MusicCoApp> {
 
   @override
   Widget build(BuildContext context) {
-    return ClerkAuth(
-      config: ClerkAuthConfig(
-        publishableKey: clerkKey,
-        persistor: clerk.Persistor.none,
-      ),
-      child: MaterialApp(
-        debugShowCheckedModeBanner: false,
-        title: 'Music Co',
-        theme: AppTheme.lightTheme,
-        darkTheme: AppTheme.darkTheme,
-        themeMode: currentTheme,
-        home: const StartupGate(),
-      ),
+    return MaterialApp(
+      debugShowCheckedModeBanner: false,
+      title: 'Music Co',
+      theme: AppTheme.lightTheme,
+      darkTheme: AppTheme.darkTheme,
+      themeMode: currentTheme,
+      home: const StartupGate(),
     );
   }
 }
@@ -151,16 +121,6 @@ class _StartupGateState extends State<StartupGate> {
       return const SplashScreen();
     }
 
-    return ClerkErrorListener(
-      child: ClerkAuthBuilder(
-        signedOutBuilder: (context, authState) {
-          return const LoginScreen();
-        },
-        signedInBuilder: (context, authState) {
-          return const HomeScreen();
-        },
-      ),
->>>>>>> origin/main
-    );
+    return AuthGate();
   }
 }

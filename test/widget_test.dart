@@ -1,9 +1,16 @@
+<<<<<<< HEAD
+=======
 import 'package:flutter/material.dart';
+>>>>>>> origin/main
 import 'package:flutter_test/flutter_test.dart';
-
 import 'package:jugnu/main.dart';
 
 void main() {
+<<<<<<< HEAD
+  test('MusicCoApp widget can be constructed', () {
+    const app = MusicCoApp();
+    expect(app, isNotNull);
+=======
   testWidgets('Music Co opens in Light Mode', (WidgetTester tester) async {
     await tester.pumpWidget(const MusicCoApp());
 
@@ -30,5 +37,6 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Light Mode'), findsOneWidget);
+>>>>>>> origin/main
   });
 }

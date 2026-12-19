@@ -1,34 +1,53 @@
 import 'package:clerk_flutter/clerk_flutter.dart';
 import 'package:flutter/material.dart';
 
+import '../screens/login_screen.dart';
 import '../services/supabase_auth_bridge.dart';
 
 class AuthGate extends StatelessWidget {
   const AuthGate({super.key});
+
+  void _openClerkAuthSheet(BuildContext context) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => const SafeArea(
+        child: Padding(
+          padding: EdgeInsets.all(16),
+          child: SingleChildScrollView(
+            child: ClerkAuthentication(),
+          ),
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     return ClerkErrorListener(
       child: ClerkAuthBuilder(
         signedOutBuilder: (context, authState) {
-          return const Scaffold(
-            body: SafeArea(
-              child: Center(
-                child: ClerkAuthentication(),
+          return Stack(
+            children: [
+              const LoginScreen(),
+              Positioned(
+                right: 16,
+                bottom: 16,
+                child: SafeArea(
+                  child: FloatingActionButton.extended(
+                    onPressed: () => _openClerkAuthSheet(context),
+                    icon: const Icon(Icons.lock_open),
+                    label: const Text('Clerk Sign In'),
+                  ),
+                ),
               ),
-            ),
+            ],
           );
         },
         signedInBuilder: (context, authState) {
           final user = authState.user;
           if (user == null) {
-            return const Scaffold(
-              body: SafeArea(
-                child: Center(
-                  child: ClerkAuthentication(),
-                ),
-              ),
-            );
+            return const LoginScreen();
           }
 
           return _SignedInShell(
@@ -144,8 +163,6 @@ class _SignedInShellState extends State<_SignedInShell> {
               ),
             )
           : Center(
-              // Swap each index with your real widgets from:
-              // lib/features/home, listening, compatibility, and chat
               child: Text('${_tabLabels[_selectedIndex]} view (${widget.userId})'),
             ),
       bottomNavigationBar: NavigationBar(

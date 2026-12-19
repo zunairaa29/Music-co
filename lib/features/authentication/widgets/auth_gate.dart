@@ -54,6 +54,7 @@ class AuthGate extends StatelessWidget {
             userId: user.id,
             email: user.email,
             displayName: user.username,
+            onSignOut: () async => authState.signOut(),
           );
         },
       ),
@@ -66,11 +67,13 @@ class _SignedInShell extends StatefulWidget {
     required this.userId,
     this.email,
     this.displayName,
+    required this.onSignOut,
   });
 
   final String userId;
   final String? email;
   final String? displayName;
+  final Future<void> Function() onSignOut;
 
   @override
   State<_SignedInShell> createState() => _SignedInShellState();
@@ -134,9 +137,16 @@ class _SignedInShellState extends State<_SignedInShell> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text('Music Co — ${_tabLabels[_selectedIndex]}'),
-        actions: const [
-          Padding(
+        title: Text('Music Co - ${_tabLabels[_selectedIndex]}'),
+        actions: [
+          IconButton(
+            tooltip: 'Sign out',
+            onPressed: () async {
+              await widget.onSignOut();
+            },
+            icon: const Icon(Icons.logout),
+          ),
+          const Padding(
             padding: EdgeInsets.only(right: 12),
             child: ClerkUserButton(),
           ),

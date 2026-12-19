@@ -36,7 +36,6 @@ dependencies:
   cupertino_icons: ^1.0.8
   supabase_flutter: ^2.18.5
   clerk_flutter: 0.0.18-beta
-  flutter_svg: ^2.6.0
   clerk_auth: ^0.0.18-beta
 
 dev_dependencies:

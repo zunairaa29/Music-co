@@ -1,18 +1,72 @@
 import 'dart:async';
 
-import 'package:clerk_auth/clerk_auth.dart' as clerk;
+import 'package:clerk_auth/clerk_auth.dart' show Persistor;
 import 'package:clerk_flutter/clerk_flutter.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'core/app_theme.dart';
 import 'features/authentication/screens/splash_screen.dart';
-import 'features/authentication/screens/login_screen.dart';
-import 'features/home/screens/home_screen.dart';
+import 'features/authentication/services/supabase_auth_bridge.dart';
+import 'features/authentication/widgets/auth_gate.dart';
 
-const clerkKey = String.fromEnvironment('CLERK_PUBLISHABLE_KEY');
+const String _supabaseUrl = String.fromEnvironment('SUPABASE_URL');
+const String _supabasePublishableKey =
+    String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
+const String _supabaseAnonKey = String.fromEnvironment('SUPABASE_ANON_KEY');
+const String _clerkPublishableKey =
+    String.fromEnvironment('CLERK_PUBLISHABLE_KEY');
 
-void main() {
-  runApp(const MusicCoApp());
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  final supabaseKey = _supabasePublishableKey.isNotEmpty
+      ? _supabasePublishableKey
+      : _supabaseAnonKey;
+
+  assert(_supabaseUrl.isNotEmpty, 'Missing SUPABASE_URL in .env');
+  assert(
+    supabaseKey.isNotEmpty,
+    'Missing SUPABASE_PUBLISHABLE_KEY or SUPABASE_ANON_KEY in .env',
+  );
+  assert(
+    _clerkPublishableKey.isNotEmpty,
+    'Missing CLERK_PUBLISHABLE_KEY in .env',
+  );
+
+  await Supabase.initialize(
+    url: _supabaseUrl,
+    publishableKey: supabaseKey,
+    accessToken: SupabaseAuthBridge.instance.getAccessToken,
+  );
+
+  runApp(
+    ClerkAuth(
+      config: ClerkAuthConfig(publishableKey: _clerkPublishableKey),
+      persistor: kIsWeb ? const _WebNoOpPersistor() : null,
+      child: const MusicCoApp(),
+    ),
+  );
+}
+
+class _WebNoOpPersistor implements Persistor {
+  const _WebNoOpPersistor();
+
+  @override
+  Future<void> initialize() async {}
+
+  @override
+  Future<void> terminate() async {}
+
+  @override
+  Future<T?> read<T>(String key) async => null;
+
+  @override
+  Future<void> write<T>(String key, T value) async {}
+
+  @override
+  Future<void> delete(String key) async {}
 }
 
 class MusicCoApp extends StatefulWidget {
@@ -27,19 +81,13 @@ class _MusicCoAppState extends State<MusicCoApp> {
 
   @override
   Widget build(BuildContext context) {
-    return ClerkAuth(
-      config: ClerkAuthConfig(
-        publishableKey: clerkKey,
-        persistor: clerk.Persistor.none,
-      ),
-      child: MaterialApp(
-        debugShowCheckedModeBanner: false,
-        title: 'Music Co',
-        theme: AppTheme.lightTheme,
-        darkTheme: AppTheme.darkTheme,
-        themeMode: currentTheme,
-        home: const StartupGate(),
-      ),
+    return MaterialApp(
+      debugShowCheckedModeBanner: false,
+      title: 'Music Co',
+      theme: AppTheme.lightTheme,
+      darkTheme: AppTheme.darkTheme,
+      themeMode: currentTheme,
+      home: const StartupGate(),
     );
   }
 }
@@ -73,15 +121,6 @@ class _StartupGateState extends State<StartupGate> {
       return const SplashScreen();
     }
 
-    return ClerkErrorListener(
-      child: ClerkAuthBuilder(
-        signedOutBuilder: (context, authState) {
-          return const LoginScreen();
-        },
-        signedInBuilder: (context, authState) {
-          return const HomeScreen();
-        },
-      ),
-    );
+    return AuthGate();
   }
 }

@@ -7,6 +7,7 @@ class AppTheme {
   static ThemeData lightTheme = ThemeData(
     brightness: Brightness.light,
     useMaterial3: true,
+    fontFamily: 'Poppins',
     scaffoldBackgroundColor: AppColors.background,
 
     colorScheme: const ColorScheme.light(
@@ -14,10 +15,16 @@ class AppTheme {
       surface: AppColors.surface,
     ),
 
-    appBarTheme: const AppBarTheme(
+    appBarTheme: AppBarTheme(
       backgroundColor: AppColors.background,
       foregroundColor: AppColors.darkText,
       elevation: 0,
+      titleTextStyle: const TextStyle(
+        fontSize: 20,
+        fontWeight: FontWeight.w600,
+        fontFamily: 'Poppins',
+        color: AppColors.darkText,
+      ),
     ),
   );
 
@@ -25,6 +32,7 @@ class AppTheme {
   static ThemeData darkTheme = ThemeData(
     brightness: Brightness.dark,
     useMaterial3: true,
+    fontFamily: 'Poppins',
     scaffoldBackgroundColor: AppColors.darkBackground,
 
     colorScheme: const ColorScheme.dark(
@@ -32,10 +40,16 @@ class AppTheme {
       surface: AppColors.darkSurface,
     ),
 
-    appBarTheme: const AppBarTheme(
+    appBarTheme: AppBarTheme(
       backgroundColor: AppColors.darkBackground,
       foregroundColor: AppColors.darkTextColor,
       elevation: 0,
+      titleTextStyle: const TextStyle(
+        fontSize: 20,
+        fontWeight: FontWeight.w600,
+        fontFamily: 'Poppins',
+        color: AppColors.darkTextColor,
+      ),
     ),
   );
 }

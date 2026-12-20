@@ -67,3 +67,10 @@ This folder contains the Phase 4 database schema for Music Co. It is the source 
 ## Next phase (Phase 5)
 
 Before wiring Flutter data access, enable RLS on every exposed table and add policies based on `(select auth.jwt() ->> 'sub')`. Do not use service-role keys in Flutter.
+
+## Phase 7 notes (added later)
+
+- `supabase/migrations/003_realtime_publication.sql` adds `messages`, `room_queue`, and `listening_state` to the `supabase_realtime` publication. Postgres Changes (Realtime) need this; RLS still applies to the events.
+- Realtime lifecycle is handled in `lib/core/room_realtime_channel.dart`: subscribe per room, dedupe repeated events, and `close()` on leave/dispose.
+- Decisions confirmed for this prototype: **all active room members** may add/remove/reorder queue tracks and update listening state (last-write-wins via `updated_at`). Chat history pages are **15 messages**.
+- Track metadata comes from the prototype Python service in `backend/ytmusic` (ytmusicapi, unauthenticated public search). No API key, no audio streaming, metadata only. Flutter calls it via `lib/features/search/services/yt_music_metadata_service.dart`.

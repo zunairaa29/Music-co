@@ -12,11 +12,16 @@ import 'features/authentication/services/supabase_auth_bridge.dart';
 import 'features/authentication/widgets/auth_gate.dart';
 
 const String _supabaseUrl = String.fromEnvironment('SUPABASE_URL');
-const String _supabasePublishableKey =
-    String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
+
+const String _supabasePublishableKey = String.fromEnvironment(
+  'SUPABASE_PUBLISHABLE_KEY',
+);
+
 const String _supabaseAnonKey = String.fromEnvironment('SUPABASE_ANON_KEY');
-const String _clerkPublishableKey =
-    String.fromEnvironment('CLERK_PUBLISHABLE_KEY');
+
+const String _clerkPublishableKey = String.fromEnvironment(
+  'CLERK_PUBLISHABLE_KEY',
+);
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -26,10 +31,12 @@ Future<void> main() async {
       : _supabaseAnonKey;
 
   assert(_supabaseUrl.isNotEmpty, 'Missing SUPABASE_URL in .env');
+
   assert(
     supabaseKey.isNotEmpty,
     'Missing SUPABASE_PUBLISHABLE_KEY or SUPABASE_ANON_KEY in .env',
   );
+
   assert(
     _clerkPublishableKey.isNotEmpty,
     'Missing CLERK_PUBLISHABLE_KEY in .env',
@@ -79,6 +86,12 @@ class MusicCoApp extends StatefulWidget {
 class _MusicCoAppState extends State<MusicCoApp> {
   ThemeMode currentTheme = ThemeMode.light;
 
+  void changeTheme(bool isDarkMode) {
+    setState(() {
+      currentTheme = isDarkMode ? ThemeMode.dark : ThemeMode.light;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
@@ -87,13 +100,23 @@ class _MusicCoAppState extends State<MusicCoApp> {
       theme: AppTheme.lightTheme,
       darkTheme: AppTheme.darkTheme,
       themeMode: currentTheme,
-      home: const StartupGate(),
+      home: StartupGate(
+        isDarkMode: currentTheme == ThemeMode.dark,
+        onThemeChanged: changeTheme,
+      ),
     );
   }
 }
 
 class StartupGate extends StatefulWidget {
-  const StartupGate({super.key});
+  final bool isDarkMode;
+  final ValueChanged<bool> onThemeChanged;
+
+  const StartupGate({
+    super.key,
+    required this.isDarkMode,
+    required this.onThemeChanged,
+  });
 
   @override
   State<StartupGate> createState() => _StartupGateState();
@@ -121,6 +144,9 @@ class _StartupGateState extends State<StartupGate> {
       return const SplashScreen();
     }
 
-    return AuthGate();
+    return AuthGate(
+      isDarkMode: widget.isDarkMode,
+      onThemeChanged: widget.onThemeChanged,
+    );
   }
 }

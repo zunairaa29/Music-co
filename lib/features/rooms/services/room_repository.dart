@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../models/app_exception.dart';
+import '../../../models/queue_track.dart';
 import '../../../models/room.dart';
 import '../../../models/room_member.dart';
 
@@ -165,6 +166,137 @@ class RoomRepository {
         code: e.code,
         cause: e,
       );
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Phase 7 - shared queue (decision: ALL active members may control it)
+  // ---------------------------------------------------------------------------
+
+  /// Next append position. Pure helper so ordering logic is testable.
+  static int nextPosition(Iterable<QueueTrack> tracks) {
+    var maxPosition = -1;
+    for (final track in tracks) {
+      if (track.position > maxPosition) maxPosition = track.position;
+    }
+    return maxPosition + 1;
+  }
+
+  /// Queue for a room, ordered by position then added_at (oldest first).
+  Future<List<QueueTrack>> getQueue(String roomId) async {
+    if (roomId.isEmpty) {
+      throw const ValidationException('roomId is required.');
+    }
+    try {
+      final rows = await _client
+          .from('room_queue')
+          .select()
+          .eq('room_id', roomId)
+          .order('position', ascending: true)
+          .order('added_at', ascending: true);
+
+      return (rows as List<dynamic>)
+          .map(
+            (row) => QueueTrack.fromMap(Map<String, dynamic>.from(row as Map)),
+          )
+          .toList();
+    } on PostgrestException catch (e) {
+      throw AppException('Failed to load queue.', code: e.code, cause: e);
+    }
+  }
+
+  /// Adds a track to the end of the queue. Metadata comes from the
+  /// ytmusicapi Python service (see backend/ytmusic), never from a hardcoded UI.
+  Future<QueueTrack> addTrack({
+    required String roomId,
+    required String addedByUserId,
+    required String provider,
+    required String providerTrackId,
+    required String title,
+    String? artist,
+    String? artworkUrl,
+    int? durationMs,
+  }) async {
+    if (roomId.isEmpty || addedByUserId.isEmpty || providerTrackId.isEmpty) {
+      throw const ValidationException(
+        'roomId, addedByUserId and providerTrackId are required.',
+      );
+    }
+    if (title.trim().isEmpty) {
+      throw const ValidationException('Track title is required.');
+    }
+    if (durationMs != null && durationMs < 0) {
+      throw const ValidationException('Duration cannot be negative.');
+    }
+
+    try {
+      final existing = await getQueue(roomId);
+      final row = await _client
+          .from('room_queue')
+          .insert(<String, dynamic>{
+            'room_id': roomId,
+            'added_by_user_id': addedByUserId,
+            'provider': provider,
+            'provider_track_id': providerTrackId,
+            'title': title.trim(),
+            'artist': artist,
+            'artwork_url': artworkUrl,
+            'duration_ms': durationMs,
+            'position': nextPosition(existing),
+          })
+          .select()
+          .single();
+
+      return QueueTrack.fromMap(Map<String, dynamic>.from(row));
+    } on PostgrestException catch (e) {
+      throw AppException('Failed to add track.', code: e.code, cause: e);
+    }
+  }
+
+  /// Removes a track. RLS allows any active room member.
+  Future<void> removeTrack({
+    required String roomId,
+    required String trackId,
+  }) async {
+    if (roomId.isEmpty || trackId.isEmpty) {
+      throw const ValidationException('roomId and trackId are required.');
+    }
+    try {
+      await _client
+          .from('room_queue')
+          .delete()
+          .eq('room_id', roomId)
+          .eq('id', trackId);
+    } on PostgrestException catch (e) {
+      throw AppException('Failed to remove track.', code: e.code, cause: e);
+    }
+  }
+
+  /// Rewrites positions to match the given ordered list of track IDs.
+  Future<void> reorderTracks({
+    required String roomId,
+    required List<String> orderedTrackIds,
+  }) async {
+    if (roomId.isEmpty) {
+      throw const ValidationException('roomId is required.');
+    }
+    final seen = <String>{};
+    for (final id in orderedTrackIds) {
+      if (!seen.add(id)) {
+        throw const ValidationException('Duplicate track id in reorder list.');
+      }
+    }
+
+    try {
+      for (var position = 0; position < orderedTrackIds.length; position++) {
+        await _client
+            .from('room_queue')
+            .update(<String, dynamic>{'position': position})
+            .eq('room_id', roomId)
+            .eq('id', orderedTrackIds[position]);
+      }
+    } on PostgrestException catch (e) {
+      throw AppException('Failed to reorder queue.', code: e.code, cause: e);
     }
   }
 

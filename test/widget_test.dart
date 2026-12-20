@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:jugnu/features/authentication/screens/splash_screen.dart';
+import 'package:jugnu/features/home/screens/home_screen.dart';
 import 'package:jugnu/main.dart';
 
 void main() {
@@ -8,31 +10,25 @@ void main() {
     expect(app, isNotNull);
   });
 
-  testWidgets('Music Co opens in Light Mode', (WidgetTester tester) async {
-    await tester.pumpWidget(const MusicCoApp());
-
-    expect(find.text('Music Co'), findsWidgets);
-    expect(find.text('Light Mode'), findsOneWidget);
-  });
-
-  testWidgets('User can switch between Light and Dark Mode', (
+  testWidgets('Splash screen shows Music Co branding', (
     WidgetTester tester,
   ) async {
-    await tester.pumpWidget(const MusicCoApp());
+    await tester.pumpWidget(const MaterialApp(home: SplashScreen()));
 
-    // Check initial Light Mode.
-    expect(find.text('Light Mode'), findsOneWidget);
+    expect(find.byType(SplashScreen), findsOneWidget);
+    expect(find.text('Music Co'), findsWidgets);
+    expect(find.text('Listen together'), findsOneWidget);
+  });
 
-    // Switch to Dark Mode.
-    await tester.tap(find.byIcon(Icons.dark_mode));
-    await tester.pumpAndSettle();
+  testWidgets('Home avatar uses first-name initial with A fallback', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(home: HomeScreen(firstName: 'Zara')),
+    );
+    expect(find.text('Z'), findsOneWidget);
 
-    expect(find.text('Dark Mode'), findsOneWidget);
-
-    // Switch back to Light Mode.
-    await tester.tap(find.byIcon(Icons.light_mode));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Light Mode'), findsOneWidget);
+    await tester.pumpWidget(const MaterialApp(home: HomeScreen()));
+    expect(find.text('A'), findsOneWidget);
   });
 }

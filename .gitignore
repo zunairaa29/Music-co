@@ -51,3 +51,13 @@ app.*.map.json
 .env
 .env.*
 !.env.example
+
+# Python / ytmusicapi backend (prototype metadata service)
+backend/**/.venv/
+backend/**/venv/
+backend/**/__pycache__/
+backend/**/*.py[cod]
+backend/**/.pytest_cache/
+backend/**/.mypy_cache/
+backend/**/.ruff_cache/
+backend/**/*.egg-info/

@@ -1,60 +1,65 @@
+import 'package:clerk_auth/clerk_auth.dart' as clerk;
 import 'package:clerk_flutter/clerk_flutter.dart';
 import 'package:flutter/material.dart';
 
+import '../../home/screens/home_screen.dart';
 import '../screens/login_screen.dart';
+import '../screens/verification_code_screen.dart';
+import '../services/auth_helpers.dart';
 import '../services/supabase_auth_bridge.dart';
 
 class AuthGate extends StatelessWidget {
-  const AuthGate({super.key});
+  const AuthGate({
+    super.key,
+    required this.isDarkMode,
+    required this.onThemeChanged,
+  });
 
-  void _openClerkAuthSheet(BuildContext context) {
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      builder: (_) => const SafeArea(
-        child: Padding(
-          padding: EdgeInsets.all(16),
-          child: SingleChildScrollView(
-            child: ClerkAuthentication(),
-          ),
-        ),
-      ),
-    );
+  final bool isDarkMode;
+  final ValueChanged<bool> onThemeChanged;
+
+  // Suppress every Clerk error that bubbles up through the error stream.
+  // Each auth screen already displays errors inline — we never want a raw
+  // backend error shown as a SnackBar at the bottom of the screen.
+  void _handleClerkError(BuildContext context, clerk.ClerkError error) {
+    debugPrint('CLERK ERROR (suppressed from UI): $error');
   }
 
   @override
   Widget build(BuildContext context) {
     return ClerkErrorListener(
+      handler: _handleClerkError,
       child: ClerkAuthBuilder(
         signedOutBuilder: (context, authState) {
-          return Stack(
-            children: [
-              const LoginScreen(),
-              Positioned(
-                right: 16,
-                bottom: 16,
-                child: SafeArea(
-                  child: FloatingActionButton.extended(
-                    onPressed: () => _openClerkAuthSheet(context),
-                    icon: const Icon(Icons.lock_open),
-                    label: const Text('Clerk Sign In'),
-                  ),
-                ),
-              ),
-            ],
-          );
+          return const LoginScreen();
         },
         signedInBuilder: (context, authState) {
           final user = authState.user;
+
           if (user == null) {
             return const LoginScreen();
+          }
+
+          // Block access to HomeScreen until the user's primary email is verified.
+          if (!isPrimaryEmailVerified(user)) {
+            return VerificationCodeScreen(
+              email: user.email ?? '',
+              sendCodeOnInit: true,
+              isSignedInVerification: true,
+            );
           }
 
           return _SignedInShell(
             userId: user.id,
             email: user.email,
+            firstName: user.firstName,
             displayName: user.username,
-            onSignOut: () async => authState.signOut(),
+            isDarkMode: isDarkMode,
+            onThemeChanged: onThemeChanged,
+            onSignOut: () async {
+              VerificationSessionTracker.clear();
+              await authState.signOut();
+            },
           );
         },
       ),
@@ -66,13 +71,19 @@ class _SignedInShell extends StatefulWidget {
   const _SignedInShell({
     required this.userId,
     this.email,
+    this.firstName,
     this.displayName,
+    required this.isDarkMode,
+    required this.onThemeChanged,
     required this.onSignOut,
   });
 
   final String userId;
   final String? email;
+  final String? firstName;
   final String? displayName;
+  final bool isDarkMode;
+  final ValueChanged<bool> onThemeChanged;
   final Future<void> Function() onSignOut;
 
   @override
@@ -80,16 +91,8 @@ class _SignedInShell extends StatefulWidget {
 }
 
 class _SignedInShellState extends State<_SignedInShell> {
-  int _selectedIndex = 0;
   bool _syncing = true;
   String? _syncError;
-
-  static const List<String> _tabLabels = <String>[
-    'Home',
-    'Listening',
-    'Compatibility',
-    'Chat',
-  ];
 
   @override
   void initState() {
@@ -100,11 +103,13 @@ class _SignedInShellState extends State<_SignedInShell> {
   Future<void> _initializeSession() async {
     try {
       await SupabaseAuthBridge.instance.bindClerkSession(context);
+
       await SupabaseAuthBridge.instance.ensureUserProfile(
         clerkUserId: widget.userId,
         email: widget.email,
         displayName: widget.displayName,
       );
+
       if (mounted) {
         setState(() {
           _syncing = false;
@@ -130,60 +135,45 @@ class _SignedInShellState extends State<_SignedInShell> {
   @override
   Widget build(BuildContext context) {
     if (_syncing) {
-      return const Scaffold(
-        body: Center(child: CircularProgressIndicator()),
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+
+    if (_syncError != null) {
+      return Scaffold(
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text('Profile sync warning: $_syncError'),
+                const SizedBox(height: 12),
+                ElevatedButton(
+                  onPressed: () {
+                    setState(() {
+                      _syncing = true;
+                    });
+                    _initializeSession();
+                  },
+                  child: const Text('Retry sync'),
+                ),
+              ],
+            ),
+          ),
+        ),
       );
     }
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text('Music Co - ${_tabLabels[_selectedIndex]}'),
-        actions: [
-          IconButton(
-            tooltip: 'Sign out',
-            onPressed: () async {
-              await widget.onSignOut();
-            },
-            icon: const Icon(Icons.logout),
-          ),
-          const Padding(
-            padding: EdgeInsets.only(right: 12),
-            child: ClerkUserButton(),
-          ),
-        ],
+      body: HomeScreen(
+        firstName: widget.firstName,
+        isDarkMode: widget.isDarkMode,
+        onThemeChanged: widget.onThemeChanged,
       ),
-      body: _syncError != null
-          ? Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text('Profile sync warning: $_syncError'),
-                    const SizedBox(height: 12),
-                    ElevatedButton(
-                      onPressed: () {
-                        setState(() => _syncing = true);
-                        _initializeSession();
-                      },
-                      child: const Text('Retry sync'),
-                    ),
-                  ],
-                ),
-              ),
-            )
-          : Center(
-              child: Text('${_tabLabels[_selectedIndex]} view (${widget.userId})'),
-            ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _selectedIndex,
-        onDestinationSelected: (index) => setState(() => _selectedIndex = index),
-        destinations: const [
-          NavigationDestination(icon: Icon(Icons.home_outlined), label: 'Home'),
-          NavigationDestination(icon: Icon(Icons.headphones_outlined), label: 'Listening'),
-          NavigationDestination(icon: Icon(Icons.favorite_border), label: 'Compatibility'),
-          NavigationDestination(icon: Icon(Icons.chat_bubble_outline), label: 'Chat'),
-        ],
+      floatingActionButton: FloatingActionButton(
+        tooltip: 'Sign out',
+        onPressed: widget.onSignOut,
+        child: const Icon(Icons.logout),
       ),
     );
   }

@@ -18,7 +18,7 @@ class ClerkPocApp extends StatelessWidget {
           appBar: AppBar(title: const Text('Music Co — Clerk POC')),
           body: ClerkErrorListener(
             child: ClerkAuthBuilder(
-              signedOutBuilder: (_, __) => const ClerkAuthentication(),
+              signedOutBuilder: (_, _) => const ClerkAuthentication(),
               signedInBuilder: (context, authState) {
                 final user = ClerkAuth.userOf(context) ?? authState.user;
                 final session =

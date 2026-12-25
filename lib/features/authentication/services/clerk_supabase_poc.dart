@@ -70,7 +70,7 @@ class _SupabaseBridgeGateState extends State<_SupabaseBridgeGate> {
           appBar: AppBar(title: const Text('Music Co — Phase 3 POC')),
           body: ClerkErrorListener(
             child: ClerkAuthBuilder(
-              signedOutBuilder: (_, __) => const ClerkAuthentication(),
+              signedOutBuilder: (_, _) => const ClerkAuthentication(),
               signedInBuilder: (context, authState) => _RlsTestView(
                 clerkUserId: authState.user?.id ?? 'unknown',
                 onSignOut: () => authState.signOut(),

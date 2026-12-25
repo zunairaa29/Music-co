@@ -1,4 +1,3 @@
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -11,11 +10,13 @@ import '../services/yt_music_metadata_service.dart';
 class SearchScreen extends StatefulWidget {
   final bool isDark;
   final String? firstName;
+  final ValueChanged<bool>? onThemeChanged;
 
   const SearchScreen({
     super.key,
     required this.isDark,
     this.firstName,
+    this.onThemeChanged,
   });
 
   @override
@@ -46,7 +47,7 @@ class _SearchScreenState extends State<SearchScreen> {
     'Pop',
   ];
 
-  // DEMO TRACKS SHOWN BEFORE A SEARCH
+  // FEATURED DEMO TRACKS
 
   final List<Map<String, String>> _featuredTracks = [
     {
@@ -97,7 +98,6 @@ class _SearchScreenState extends State<SearchScreen> {
   @override
   void initState() {
     super.initState();
-
     _metadataService = YtMusicMetadataService();
   }
 
@@ -106,7 +106,6 @@ class _SearchScreenState extends State<SearchScreen> {
     _debounce?.cancel();
     _searchController.dispose();
     _metadataService.dispose();
-
     super.dispose();
   }
 
@@ -181,7 +180,8 @@ class _SearchScreenState extends State<SearchScreen> {
           ),
         ),
         const Spacer(),
-        const SizedBox(width: 48),
+        _buildThemeButton(),
+        const SizedBox(width: 12),
         Container(
           width: 44,
           height: 44,
@@ -206,6 +206,42 @@ class _SearchScreenState extends State<SearchScreen> {
           ),
         ),
       ],
+    );
+  }
+
+  // THEME BUTTON
+
+  Widget _buildThemeButton() {
+    return Material(
+      color: AppColors.orange,
+      borderRadius: BorderRadius.circular(15),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(15),
+        onTap: () {
+          widget.onThemeChanged?.call(!widget.isDark);
+        },
+        child: Container(
+          width: 48,
+          height: 48,
+          decoration: BoxDecoration(
+            border: Border.all(color: borderColor, width: 2),
+            borderRadius: BorderRadius.circular(15),
+            boxShadow: const [
+              BoxShadow(
+                color: AppColors.yellow,
+                offset: Offset(0, 4),
+              ),
+            ],
+          ),
+          child: Icon(
+            widget.isDark
+                ? Icons.wb_sunny_rounded
+                : Icons.nightlight_round,
+            color: const Color(0xFF211A35),
+            size: 23,
+          ),
+        ),
+      ),
     );
   }
 
@@ -435,10 +471,13 @@ class _SearchScreenState extends State<SearchScreen> {
 
     if (_searchController.text.trim().isNotEmpty) {
       if (_searchResults.isEmpty) {
+        final query = _searchController.text.trim();
+
         return _buildMessage(
           icon: Icons.music_off_rounded,
           title: 'No songs found',
-          description: 'Try another song or genre.',
+          description:
+              'No songs match “$query”. Try another name or genre.',
         );
       }
 
@@ -644,6 +683,7 @@ class _SearchScreenState extends State<SearchScreen> {
             const SizedBox(height: 14),
             Text(
               title,
+              textAlign: TextAlign.center,
               style: TextStyle(
                 color: textColor,
                 fontSize: 18,

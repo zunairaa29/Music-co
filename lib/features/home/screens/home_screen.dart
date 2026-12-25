@@ -1,3 +1,4 @@
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -13,11 +14,25 @@ class HomeScreen extends StatefulWidget {
   final bool? isDarkMode;
   final ValueChanged<bool>? onThemeChanged;
 
+  // Active room information.
+  final String? activeRoomCode;
+  final String? roomPartnerName;
+
+  // Room navigation callbacks.
+  final VoidCallback? onCreateRoom;
+  final VoidCallback? onJoinRoom;
+  final VoidCallback? onOpenRoom;
+
   const HomeScreen({
     super.key,
     this.firstName,
     this.isDarkMode,
     this.onThemeChanged,
+    this.activeRoomCode,
+    this.roomPartnerName,
+    this.onCreateRoom,
+    this.onJoinRoom,
+    this.onOpenRoom,
   });
 
   @override
@@ -143,7 +158,6 @@ class _HomeScreenState extends State<HomeScreen>
 
     _positionSubscription = _audioService.positionStream.listen((position) {
       if (!mounted) return;
-
       setState(() {});
     });
 
@@ -195,6 +209,13 @@ class _HomeScreenState extends State<HomeScreen>
     return name == null || name.isEmpty ? 'there' : name;
   }
 
+  // CHECK WHETHER A ROOM IS ACTIVE
+
+  bool get _hasActiveRoom {
+    return widget.activeRoomCode != null &&
+        widget.activeRoomCode!.trim().isNotEmpty;
+  }
+
   // THEME COLORS
 
   bool get isDark =>
@@ -219,8 +240,6 @@ class _HomeScreenState extends State<HomeScreen>
 
   @override
   Widget build(BuildContext context) {
-    // Read the keyboard inset from the device view, because a parent
-    // Scaffold can reset MediaQuery's viewInsets to 0 for this screen.
     final bool isKeyboardVisible =
         MediaQueryData.fromView(View.of(context)).viewInsets.bottom > 0;
 
@@ -230,7 +249,6 @@ class _HomeScreenState extends State<HomeScreen>
       body: SafeArea(
         child: Column(
           children: [
-            // CONTENT AREA WITH THE FLOATING BUTTON ON TOP
             Expanded(
               child: Stack(
                 children: [
@@ -254,7 +272,10 @@ class _HomeScreenState extends State<HomeScreen>
                                 const SizedBox(height: 24),
                                 _buildWelcome(),
                                 const SizedBox(height: 22),
+
+                                // NORMAL OR ACTIVE ROOM CARD
                                 _buildRoomSection(),
+
                                 const SizedBox(height: 22),
                                 _buildSongSection(),
                                 const SizedBox(height: 22),
@@ -266,8 +287,7 @@ class _HomeScreenState extends State<HomeScreen>
                   ),
 
                   // FLOATING CHAT BUTTON
-                  // Anchored to the bottom of the content area, so it always
-                  // sits above the mini player and navigation bar.
+
                   if (!isKeyboardVisible)
                     Positioned(
                       right: 22,
@@ -278,10 +298,12 @@ class _HomeScreenState extends State<HomeScreen>
               ),
             ),
 
-            // MINI PLAYER (always visible when song is playing)
+            // MINI PLAYER
+
             if (_currentSong != null) _buildMiniPlayer(),
 
-            // BOTTOM NAVIGATION (hidden when keyboard is visible)
+            // BOTTOM NAVIGATION
+
             if (!isKeyboardVisible) _buildBottomNavigation(),
           ],
         ),
@@ -412,8 +434,20 @@ class _HomeScreenState extends State<HomeScreen>
   }
 
   // ROOM SECTION
+  // Shows the normal room card when no room is active.
+  // Shows the Your Room card when an active room code is provided.
 
   Widget _buildRoomSection() {
+    if (_hasActiveRoom) {
+      return _buildActiveRoomCard();
+    }
+
+    return _buildCreateJoinRoomCard();
+  }
+
+  // NORMAL CREATE OR JOIN ROOM CARD
+
+  Widget _buildCreateJoinRoomCard() {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -455,6 +489,7 @@ class _HomeScreenState extends State<HomeScreen>
                   AppColors.primary,
                   Colors.white,
                   AppColors.yellow,
+                  onTap: _handleCreateRoom,
                 ),
               ),
               const SizedBox(width: 12),
@@ -464,9 +499,88 @@ class _HomeScreenState extends State<HomeScreen>
                   surface,
                   textColor,
                   const Color(0xFF80D0C7),
+                  onTap: _handleJoinRoom,
                 ),
               ),
             ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ACTIVE ROOM CARD
+
+  Widget _buildActiveRoomCard() {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: surface,
+        border: Border.all(color: borderColor, width: 2.3),
+        borderRadius: BorderRadius.circular(21),
+        boxShadow: const [
+          BoxShadow(
+            color: AppColors.orange,
+            offset: Offset(0, 5),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 9,
+                height: 9,
+                decoration: const BoxDecoration(
+                  color: Color(0xFF36B87A),
+                  shape: BoxShape.circle,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                'YOUR ROOM',
+                style: TextStyle(
+                  color: secondaryText,
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                  letterSpacing: 1.2,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Text(
+            widget.activeRoomCode!,
+            style: TextStyle(
+              color: textColor,
+              fontSize: 24,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 2,
+            ),
+          ),
+          if (widget.roomPartnerName != null &&
+              widget.roomPartnerName!.trim().isNotEmpty) ...[
+            const SizedBox(height: 5),
+            Text(
+              'Listening with ${widget.roomPartnerName}',
+              style: TextStyle(
+                color: secondaryText,
+                fontSize: 13,
+              ),
+            ),
+          ],
+          const SizedBox(height: 16),
+          SizedBox(
+            width: double.infinity,
+            child: _buildRoomButton(
+              'Open room',
+              AppColors.primary,
+              Colors.white,
+              AppColors.yellow,
+              onTap: _handleOpenRoom,
+            ),
           ),
         ],
       ),
@@ -479,20 +593,15 @@ class _HomeScreenState extends State<HomeScreen>
     String title,
     Color buttonColor,
     Color foreground,
-    Color shadowColor,
-  ) {
+    Color shadowColor, {
+    required VoidCallback onTap,
+  }) {
     return Material(
       color: buttonColor,
       borderRadius: BorderRadius.circular(15),
       child: InkWell(
         borderRadius: BorderRadius.circular(15),
-        onTap: () {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('$title feature coming soon!'),
-            ),
-          );
-        },
+        onTap: onTap,
         child: Container(
           height: 54,
           alignment: Alignment.center,
@@ -521,12 +630,46 @@ class _HomeScreenState extends State<HomeScreen>
     );
   }
 
+  // ROOM BUTTON ACTIONS
+
+  void _handleCreateRoom() {
+    if (widget.onCreateRoom != null) {
+      widget.onCreateRoom!();
+    } else {
+      _showComingSoon('Create Room');
+    }
+  }
+
+  void _handleJoinRoom() {
+    if (widget.onJoinRoom != null) {
+      widget.onJoinRoom!();
+    } else {
+      _showComingSoon('Join Room');
+    }
+  }
+
+  void _handleOpenRoom() {
+    if (widget.onOpenRoom != null) {
+      widget.onOpenRoom!();
+    } else {
+      _showComingSoon('Open Room');
+    }
+  }
+
+  void _showComingSoon(String feature) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('$feature screen is not connected yet.'),
+      ),
+    );
+  }
+
   // PICK A SONG SECTION
 
   Widget _buildSongSection() {
     return Column(
       children: [
-        _buildSectionHeading('Pick a song', '4 demo songs'),
+        _buildSectionHeading('Pick a song', '6 in the queue'),
         const SizedBox(height: 16),
         GridView.builder(
           shrinkWrap: true,
@@ -1033,9 +1176,17 @@ class _HomeScreenState extends State<HomeScreen>
   // MINI PLAYER
 
   Widget _buildMiniPlayer() {
+    final partner = widget.roomPartnerName?.trim();
+
+    final subtitle = partner != null && partner.isNotEmpty
+        ? 'With $partner · '
+            '${_formatDuration(_audioService.currentPosition.inMilliseconds / 1000)}'
+        : 'With Sara · '
+            '${_formatDuration(_audioService.currentPosition.inMilliseconds / 1000)}';
+
     return MiniPlayerWidget(
       songTitle: _currentSong ?? '',
-      subtitle: 'With Sara',
+      subtitle: subtitle,
       artwork: _buildArtwork(_currentArtwork ?? 'neon'),
       isPlaying: _isPlaying,
       backgroundColor:
@@ -1354,19 +1505,20 @@ class _HomeScreenState extends State<HomeScreen>
           return Expanded(
             child: GestureDetector(
               onTap: () {
-                setState(() {
-                  _selectedTab = index;
-                });
-
                 if (index == 2 || index == 3) {
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
                       content: Text(
-                        '${items[index]['label']} screen coming soon!',
+                        '${items[index]['label']} screen is not connected yet.',
                       ),
                     ),
                   );
+                  return;
                 }
+
+                setState(() {
+                  _selectedTab = index;
+                });
               },
               child: Container(
                 padding: const EdgeInsets.symmetric(vertical: 9),

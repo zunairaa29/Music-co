@@ -37,6 +37,7 @@ dependencies:
   clerk_auth: ^0.0.18-beta
   flutter_svg: ^2.6.0
   http: ^1.6.0
+  just_audio: ^0.10.6
 
 dev_dependencies:
   flutter_test:

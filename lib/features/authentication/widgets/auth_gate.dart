@@ -169,18 +169,9 @@ class _SignedInShellState extends State<_SignedInShell> {
         firstName: widget.firstName,
         isDarkMode: widget.isDarkMode,
         onThemeChanged: widget.onThemeChanged,
+        email: widget.email,
+        onSignOut: widget.onSignOut,
       ),
-      floatingActionButtonLocation: FloatingActionButtonLocation.startFloat,
-      floatingActionButton: MediaQuery.of(context).viewInsets.bottom > 0
-          ? null // hide while the keyboard is open
-          : Padding(
-              padding: const EdgeInsets.only(bottom: 100),
-              child: FloatingActionButton(
-                tooltip: 'Sign out',
-                onPressed: widget.onSignOut,
-                child: const Icon(Icons.logout),
-              ),
-            ),
     );
   }
 }

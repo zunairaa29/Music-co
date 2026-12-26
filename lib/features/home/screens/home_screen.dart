@@ -4,34 +4,26 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../../core/app_colors.dart';
-import '../../../models/room.dart';
 import '../../rooms/screens/room_screen.dart';
 import '../../search/screens/search_screen.dart';
 import '../services/audio_player_service.dart';
 import '../widgets/mini_player_widget.dart';
+import '../../profile/screens/profile_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   final String? firstName;
   final bool? isDarkMode;
   final ValueChanged<bool>? onThemeChanged;
-
-  final String? activeRoomCode;
-  final String? roomPartnerName;
-
-  final VoidCallback? onCreateRoom;
-  final VoidCallback? onJoinRoom;
-  final VoidCallback? onOpenRoom;
+  final String? email;
+  final Future<void> Function()? onSignOut;
 
   const HomeScreen({
     super.key,
     this.firstName,
     this.isDarkMode,
     this.onThemeChanged,
-    this.activeRoomCode,
-    this.roomPartnerName,
-    this.onCreateRoom,
-    this.onJoinRoom,
-    this.onOpenRoom,
+    this.email,
+    this.onSignOut,
   });
 
   @override
@@ -57,6 +49,8 @@ class _HomeScreenState extends State<HomeScreen>
   StreamSubscription<Duration>? _positionSubscription;
   StreamSubscription<Duration?>? _durationSubscription;
   StreamSubscription<dynamic>? _playerStateSubscription;
+
+  // DEMO SONGS
 
   final List<Map<String, String>> songs = [
     {
@@ -85,6 +79,8 @@ class _HomeScreenState extends State<HomeScreen>
     },
   ];
 
+  // MORE TO EXPLORE
+
   final List<Map<String, String>> features = [
     {
       'title': 'Collaborative Playlist',
@@ -102,8 +98,14 @@ class _HomeScreenState extends State<HomeScreen>
       'title': 'Our Music Memories',
       'description': 'Songs and listening stats you share.',
     },
-    {'title': 'DJ Mode', 'description': 'Take turns controlling playback.'},
-    {'title': 'Daily Song', 'description': 'A new song to discover each day.'},
+    {
+      'title': 'DJ Mode',
+      'description': 'Take turns controlling playback.',
+    },
+    {
+      'title': 'Daily Song',
+      'description': 'A new song to discover each day.',
+    },
     {
       'title': 'Music Roulette',
       'description': 'Random songs to enjoy together.',
@@ -112,7 +114,10 @@ class _HomeScreenState extends State<HomeScreen>
       'title': 'Listening Streak',
       'description': 'Count your days of shared listening.',
     },
-    {'title': 'Sleep Timer', 'description': 'Stop the music after a set time.'},
+    {
+      'title': 'Sleep Timer',
+      'description': 'Stop the music after a set time.',
+    },
     {
       'title': 'Personal Profiles',
       'description': 'Favourite artists, songs and genres.',
@@ -134,6 +139,8 @@ class _HomeScreenState extends State<HomeScreen>
     AppColors.orange,
   ];
 
+  // INITIALIZE AUDIO PLAYER
+
   @override
   void initState() {
     super.initState();
@@ -142,6 +149,7 @@ class _HomeScreenState extends State<HomeScreen>
 
     _positionSubscription = _audioService.positionStream.listen((position) {
       if (!mounted) return;
+
       setState(() {});
     });
 
@@ -153,7 +161,8 @@ class _HomeScreenState extends State<HomeScreen>
       });
     });
 
-    _playerStateSubscription = _audioService.playerStateStream.listen((state) {
+    _playerStateSubscription =
+        _audioService.playerStateStream.listen((state) {
       if (!mounted) return;
 
       setState(() {
@@ -162,10 +171,14 @@ class _HomeScreenState extends State<HomeScreen>
     });
   }
 
+  // REBUILD WHEN THE KEYBOARD OPENS OR CLOSES
+
   @override
   void didChangeMetrics() {
     if (mounted) setState(() {});
   }
+
+  // DISPOSE AUDIO PLAYER
 
   @override
   void dispose() {
@@ -180,25 +193,27 @@ class _HomeScreenState extends State<HomeScreen>
     super.dispose();
   }
 
+  // GET SIGNED-IN USER'S NAME
+
   String get _displayName {
     final name = widget.firstName?.trim();
 
     return name == null || name.isEmpty ? 'there' : name;
   }
 
-  bool get _hasActiveRoom {
-    return widget.activeRoomCode != null &&
-        widget.activeRoomCode!.trim().isNotEmpty;
-  }
+  // THEME COLORS
 
   bool get isDark =>
       widget.isDarkMode ?? Theme.of(context).brightness == Brightness.dark;
 
-  Color get background => isDark ? AppColors.darkBackground : Colors.white;
+  Color get background =>
+      isDark ? AppColors.darkBackground : Colors.white;
 
-  Color get surface => isDark ? AppColors.darkSurface : Colors.white;
+  Color get surface =>
+      isDark ? AppColors.darkSurface : Colors.white;
 
-  Color get textColor => isDark ? AppColors.darkTextColor : AppColors.darkText;
+  Color get textColor =>
+      isDark ? AppColors.darkTextColor : AppColors.darkText;
 
   Color get secondaryText =>
       isDark ? const Color(0xFFAAA1C5) : const Color(0xFF777091);
@@ -206,10 +221,26 @@ class _HomeScreenState extends State<HomeScreen>
   Color get borderColor =>
       isDark ? const Color(0xFF080611) : const Color(0xFF211A35);
 
+  // MAIN SCREEN
+
   @override
   Widget build(BuildContext context) {
+    // Read the keyboard inset from the device view, because a parent
+    // Scaffold can reset MediaQuery's viewInsets to 0 for this screen.
     final bool isKeyboardVisible =
         MediaQueryData.fromView(View.of(context)).viewInsets.bottom > 0;
+
+    // The Room screen has its own navigation bar and chat button.
+    if (_selectedTab == 2) {
+      return RoomScreen(
+        isDark: isDark,
+        firstName: widget.firstName,
+        onThemeChanged: widget.onThemeChanged,
+        onHomeTap: () => setState(() => _selectedTab = 0),
+        onSearchTap: () => setState(() => _selectedTab = 1),
+        onProfileTap: () => setState(() => _selectedTab = 3),
+      );
+    }
 
     return Scaffold(
       backgroundColor: background,
@@ -217,18 +248,31 @@ class _HomeScreenState extends State<HomeScreen>
       body: SafeArea(
         child: Column(
           children: [
+            // CONTENT AREA WITH THE FLOATING BUTTON ON TOP
             Expanded(
               child: Stack(
                 children: [
                   Positioned.fill(
-                    child: _selectedTab == 1
+                    child: _selectedTab == 3
+                        ? ProfileScreen(
+                            isDark: isDark,
+                            firstName: widget.firstName,
+                            email: widget.email,
+                            onThemeChanged: widget.onThemeChanged,
+                            onSignOut: widget.onSignOut,
+                          )
+                        : _selectedTab == 1
                         ? SearchScreen(
                             isDark: isDark,
                             firstName: widget.firstName,
-                            onThemeChanged: widget.onThemeChanged,
                           )
                         : SingleChildScrollView(
-                            padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+                            padding: const EdgeInsets.fromLTRB(
+                              20,
+                              12,
+                              20,
+                              20,
+                            ),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
@@ -246,6 +290,10 @@ class _HomeScreenState extends State<HomeScreen>
                             ),
                           ),
                   ),
+
+                  // FLOATING CHAT BUTTON
+                  // Anchored to the bottom of the content area, so it always
+                  // sits above the mini player and navigation bar.
                   if (!isKeyboardVisible)
                     Positioned(
                       right: 22,
@@ -255,7 +303,11 @@ class _HomeScreenState extends State<HomeScreen>
                 ],
               ),
             ),
-            if (_currentSong != null) _buildMiniPlayer(),
+
+            // MINI PLAYER (hidden on the Profile tab)
+            if (_currentSong != null && _selectedTab != 3) _buildMiniPlayer(),
+
+            // BOTTOM NAVIGATION (hidden when keyboard is visible)
             if (!isKeyboardVisible) _buildBottomNavigation(),
           ],
         ),
@@ -263,64 +315,7 @@ class _HomeScreenState extends State<HomeScreen>
     );
   }
 
-  // OPEN LISTENING ROOMS
-
-  Future<void> _openRoomScreen() async {
-    await Navigator.push<void>(
-      context,
-      MaterialPageRoute<void>(
-        builder: (roomContext) => RoomScreen(
-          isDark: isDark,
-          firstName: widget.firstName,
-          onThemeChanged: widget.onThemeChanged,
-          onHomeTap: () {
-            Navigator.pop(roomContext);
-            if (mounted) {
-              setState(() => _selectedTab = 0);
-            }
-          },
-          onSearchTap: () {
-            Navigator.pop(roomContext);
-            if (mounted) {
-              setState(() => _selectedTab = 1);
-            }
-          },
-          onProfileTap: () {
-            Navigator.pop(roomContext);
-            if (mounted) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Profile screen is not connected yet.'),
-                ),
-              );
-            }
-          },
-          onChatTap: () {
-            Navigator.pop(roomContext);
-            if (mounted) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Listening activity coming soon!'),
-                ),
-              );
-            }
-          },
-          onRoomOpened: _handleRoomOpened,
-        ),
-      ),
-    );
-  }
-
-  void _handleRoomOpened(Room room) {
-    // Room creation/joining succeeded.
-    // A dedicated listening-room screen can be connected here later.
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('Room ${room.code} is ready!'),
-        behavior: SnackBarBehavior.floating,
-      ),
-    );
-  }
+  // TOP BAR
 
   Widget _buildTopBar() {
     return Row(
@@ -357,7 +352,8 @@ class _HomeScreenState extends State<HomeScreen>
           ),
           child: Center(
             child: Text(
-              widget.firstName != null && widget.firstName!.trim().isNotEmpty
+              widget.firstName != null &&
+                      widget.firstName!.trim().isNotEmpty
                   ? widget.firstName!.trim()[0].toUpperCase()
                   : 'A',
               style: TextStyle(
@@ -371,6 +367,8 @@ class _HomeScreenState extends State<HomeScreen>
       ],
     );
   }
+
+  // THEME BUTTON
 
   Widget _buildThemeButton() {
     return Material(
@@ -388,7 +386,10 @@ class _HomeScreenState extends State<HomeScreen>
             border: Border.all(color: borderColor, width: 2),
             borderRadius: BorderRadius.circular(15),
             boxShadow: const [
-              BoxShadow(color: AppColors.yellow, offset: Offset(0, 4)),
+              BoxShadow(
+                color: AppColors.yellow,
+                offset: Offset(0, 4),
+              ),
             ],
           ),
           child: Icon(
@@ -400,6 +401,8 @@ class _HomeScreenState extends State<HomeScreen>
       ),
     );
   }
+
+  // WELCOME SECTION
 
   Widget _buildWelcome() {
     return Column(
@@ -424,21 +427,19 @@ class _HomeScreenState extends State<HomeScreen>
         Text(
           'Hi $_displayName, listen to the same song at the same time, '
           'wherever you both are.',
-          style: TextStyle(fontSize: 15, height: 1.5, color: secondaryText),
+          style: TextStyle(
+            fontSize: 15,
+            height: 1.5,
+            color: secondaryText,
+          ),
         ),
       ],
     );
   }
 
+  // ROOM SECTION
+
   Widget _buildRoomSection() {
-    if (_hasActiveRoom) {
-      return _buildActiveRoomCard();
-    }
-
-    return _buildCreateJoinRoomCard();
-  }
-
-  Widget _buildCreateJoinRoomCard() {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -446,7 +447,10 @@ class _HomeScreenState extends State<HomeScreen>
         border: Border.all(color: borderColor, width: 2.3),
         borderRadius: BorderRadius.circular(21),
         boxShadow: const [
-          BoxShadow(color: AppColors.orange, offset: Offset(0, 5)),
+          BoxShadow(
+            color: AppColors.orange,
+            offset: Offset(0, 5),
+          ),
         ],
       ),
       child: Column(
@@ -463,7 +467,10 @@ class _HomeScreenState extends State<HomeScreen>
           const SizedBox(height: 3),
           Text(
             'Start a private room and share the code.',
-            style: TextStyle(fontSize: 14, color: secondaryText),
+            style: TextStyle(
+              fontSize: 14,
+              color: secondaryText,
+            ),
           ),
           const SizedBox(height: 18),
           Row(
@@ -474,7 +481,6 @@ class _HomeScreenState extends State<HomeScreen>
                   AppColors.primary,
                   Colors.white,
                   AppColors.yellow,
-                  onTap: _handleCreateRoom,
                 ),
               ),
               const SizedBox(width: 12),
@@ -484,7 +490,6 @@ class _HomeScreenState extends State<HomeScreen>
                   surface,
                   textColor,
                   const Color(0xFF80D0C7),
-                  onTap: _handleJoinRoom,
                 ),
               ),
             ],
@@ -494,89 +499,26 @@ class _HomeScreenState extends State<HomeScreen>
     );
   }
 
-  Widget _buildActiveRoomCard() {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: surface,
-        border: Border.all(color: borderColor, width: 2.3),
-        borderRadius: BorderRadius.circular(21),
-        boxShadow: const [
-          BoxShadow(color: AppColors.orange, offset: Offset(0, 5)),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 9,
-                height: 9,
-                decoration: const BoxDecoration(
-                  color: Color(0xFF36B87A),
-                  shape: BoxShape.circle,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Text(
-                'YOUR ROOM',
-                style: TextStyle(
-                  color: secondaryText,
-                  fontSize: 12,
-                  fontWeight: FontWeight.bold,
-                  letterSpacing: 1.2,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Text(
-            widget.activeRoomCode!,
-            style: TextStyle(
-              color: textColor,
-              fontSize: 24,
-              fontWeight: FontWeight.w800,
-              letterSpacing: 2,
-            ),
-          ),
-          if (widget.roomPartnerName != null &&
-              widget.roomPartnerName!.trim().isNotEmpty) ...[
-            const SizedBox(height: 5),
-            Text(
-              'Listening with ${widget.roomPartnerName}',
-              style: TextStyle(color: secondaryText, fontSize: 13),
-            ),
-          ],
-          const SizedBox(height: 16),
-          SizedBox(
-            width: double.infinity,
-            child: _buildRoomButton(
-              'Open room',
-              AppColors.primary,
-              Colors.white,
-              AppColors.yellow,
-              onTap: _handleOpenRoom,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+  // ROOM BUTTON
 
   Widget _buildRoomButton(
     String title,
     Color buttonColor,
     Color foreground,
-    Color shadowColor, {
-    required VoidCallback onTap,
-  }) {
+    Color shadowColor,
+  ) {
     return Material(
       color: buttonColor,
       borderRadius: BorderRadius.circular(15),
       child: InkWell(
         borderRadius: BorderRadius.circular(15),
-        onTap: onTap,
+        onTap: () {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('$title feature coming soon!'),
+            ),
+          );
+        },
         child: Container(
           height: 54,
           alignment: Alignment.center,
@@ -585,7 +527,10 @@ class _HomeScreenState extends State<HomeScreen>
             border: Border.all(color: borderColor, width: 2),
             borderRadius: BorderRadius.circular(15),
             boxShadow: [
-              BoxShadow(color: shadowColor, offset: const Offset(0, 4)),
+              BoxShadow(
+                color: shadowColor,
+                offset: const Offset(0, 4),
+              ),
             ],
           ),
           child: Text(
@@ -602,34 +547,12 @@ class _HomeScreenState extends State<HomeScreen>
     );
   }
 
-  void _handleCreateRoom() {
-    if (widget.onCreateRoom != null) {
-      widget.onCreateRoom!();
-    } else {
-      _openRoomScreen();
-    }
-  }
-
-  void _handleJoinRoom() {
-    if (widget.onJoinRoom != null) {
-      widget.onJoinRoom!();
-    } else {
-      _openRoomScreen();
-    }
-  }
-
-  void _handleOpenRoom() {
-    if (widget.onOpenRoom != null) {
-      widget.onOpenRoom!();
-    } else {
-      _openRoomScreen();
-    }
-  }
+  // PICK A SONG SECTION
 
   Widget _buildSongSection() {
     return Column(
       children: [
-        _buildSectionHeading('Pick a song', '6 in the queue'),
+        _buildSectionHeading('Pick a song', '4 demo songs'),
         const SizedBox(height: 16),
         GridView.builder(
           shrinkWrap: true,
@@ -650,6 +573,8 @@ class _HomeScreenState extends State<HomeScreen>
     );
   }
 
+  // SECTION HEADING
+
   Widget _buildSectionHeading(String title, String subtitle) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -662,10 +587,18 @@ class _HomeScreenState extends State<HomeScreen>
             fontWeight: FontWeight.bold,
           ),
         ),
-        Text(subtitle, style: TextStyle(color: secondaryText, fontSize: 14)),
+        Text(
+          subtitle,
+          style: TextStyle(
+            color: secondaryText,
+            fontSize: 14,
+          ),
+        ),
       ],
     );
   }
+
+  // SONG CARD
 
   Widget _buildSongCard(Map<String, String> song, int index) {
     final isCurrentSong = _currentSong == song['title'];
@@ -695,7 +628,10 @@ class _HomeScreenState extends State<HomeScreen>
           const SizedBox(height: 7),
           Text(
             song['duration']!,
-            style: TextStyle(fontSize: 12, color: secondaryText),
+            style: TextStyle(
+              fontSize: 12,
+              color: secondaryText,
+            ),
           ),
           Row(
             children: [
@@ -730,7 +666,9 @@ class _HomeScreenState extends State<HomeScreen>
                     isCurrentSong && _isPlaying
                         ? Icons.pause
                         : Icons.play_arrow,
-                    color: isDark ? const Color(0xFF211A35) : Colors.white,
+                    color: isDark
+                        ? const Color(0xFF211A35)
+                        : Colors.white,
                     size: 21,
                   ),
                 ),
@@ -741,6 +679,8 @@ class _HomeScreenState extends State<HomeScreen>
       ),
     );
   }
+
+  // CUSTOM SONG ARTWORK
 
   Widget _buildArtwork(String type) {
     switch (type) {
@@ -753,7 +693,10 @@ class _HomeScreenState extends State<HomeScreen>
               height: 100,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                border: Border.all(color: AppColors.yellow, width: 17),
+                border: Border.all(
+                  color: AppColors.yellow,
+                  width: 17,
+                ),
               ),
               child: const Center(
                 child: CircleAvatar(
@@ -770,7 +713,10 @@ class _HomeScreenState extends State<HomeScreen>
           children: [
             Container(color: AppColors.orange),
             Center(
-              child: Container(height: 65, color: const Color(0xFF292633)),
+              child: Container(
+                height: 65,
+                color: const Color(0xFF292633),
+              ),
             ),
             Center(
               child: Container(
@@ -841,7 +787,10 @@ class _HomeScreenState extends State<HomeScreen>
               height: 105,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                border: Border.all(color: AppColors.pink, width: 17),
+                border: Border.all(
+                  color: AppColors.pink,
+                  width: 17,
+                ),
               ),
               child: const Center(
                 child: CircleAvatar(
@@ -857,6 +806,8 @@ class _HomeScreenState extends State<HomeScreen>
         return Container(color: AppColors.primary);
     }
   }
+
+  // MORE TO EXPLORE SECTION
 
   Widget _buildFeaturesSection() {
     return Column(
@@ -923,6 +874,8 @@ class _HomeScreenState extends State<HomeScreen>
     );
   }
 
+  // FLOATING HOME SHORTCUT
+
   Widget _buildQuickActionButton() {
     return Semantics(
       label: 'Open listening activity',
@@ -931,7 +884,9 @@ class _HomeScreenState extends State<HomeScreen>
         borderRadius: BorderRadius.circular(22),
         onTap: () {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Listening activity coming soon!')),
+            const SnackBar(
+              content: Text('Listening activity coming soon!'),
+            ),
           );
         },
         child: SizedBox(
@@ -952,7 +907,10 @@ class _HomeScreenState extends State<HomeScreen>
                     border: Border.all(color: borderColor, width: 2),
                     borderRadius: BorderRadius.circular(21),
                     boxShadow: const [
-                      BoxShadow(color: AppColors.primary, offset: Offset(0, 4)),
+                      BoxShadow(
+                        color: AppColors.primary,
+                        offset: Offset(0, 4),
+                      ),
                     ],
                   ),
                   child: const Icon(
@@ -991,6 +949,8 @@ class _HomeScreenState extends State<HomeScreen>
     );
   }
 
+  // PLAY A SONG
+
   Future<void> _playSong(int index) async {
     final song = songs[index];
 
@@ -1025,6 +985,8 @@ class _HomeScreenState extends State<HomeScreen>
     }
   }
 
+  // START PLAYBACK
+
   void _startPlayback() {
     _audioService.play().catchError((error) {
       if (!mounted) return;
@@ -1037,6 +999,8 @@ class _HomeScreenState extends State<HomeScreen>
     });
   }
 
+  // TOGGLE PLAY AND PAUSE
+
   void _togglePlayback() {
     if (_isLoadingAudio) return;
     if (_currentSongIndex == null) return;
@@ -1048,19 +1012,28 @@ class _HomeScreenState extends State<HomeScreen>
     }
   }
 
+  // CHANGE SONG
+
   void _changeSong(int direction) {
     if (songs.isEmpty) return;
 
     final currentIndex = _currentSongIndex ?? 0;
 
-    final nextIndex = (currentIndex + direction + songs.length) % songs.length;
+    final nextIndex =
+        (currentIndex + direction + songs.length) % songs.length;
 
     _playSong(nextIndex);
   }
 
+  // SEEK THROUGH SONG
+
   void _seekTo(double seconds) {
-    _audioService.seek(Duration(milliseconds: (seconds * 1000).round()));
+    _audioService.seek(
+      Duration(milliseconds: (seconds * 1000).round()),
+    );
   }
+
+  // SHOW AUDIO ERROR
 
   void _showAudioError() {
     ScaffoldMessenger.of(context).showSnackBar(
@@ -1072,6 +1045,8 @@ class _HomeScreenState extends State<HomeScreen>
     );
   }
 
+  // FORMAT DURATION
+
   String _formatDuration(double seconds) {
     final total = seconds.floor();
 
@@ -1081,21 +1056,16 @@ class _HomeScreenState extends State<HomeScreen>
     return '$minutes:${remainingSeconds.toString().padLeft(2, '0')}';
   }
 
+  // MINI PLAYER
+
   Widget _buildMiniPlayer() {
-    final partner = widget.roomPartnerName?.trim();
-
-    final subtitle = partner != null && partner.isNotEmpty
-        ? 'With $partner · '
-              '${_formatDuration(_audioService.currentPosition.inMilliseconds / 1000)}'
-        : 'With Sara · '
-              '${_formatDuration(_audioService.currentPosition.inMilliseconds / 1000)}';
-
     return MiniPlayerWidget(
       songTitle: _currentSong ?? '',
-      subtitle: subtitle,
+      subtitle: 'With Sara',
       artwork: _buildArtwork(_currentArtwork ?? 'neon'),
       isPlaying: _isPlaying,
-      backgroundColor: isDark ? AppColors.darkSurface : const Color(0xFFF5F0FF),
+      backgroundColor:
+          isDark ? AppColors.darkSurface : const Color(0xFFF5F0FF),
       textColor: textColor,
       secondaryTextColor: secondaryText,
       borderColor: borderColor,
@@ -1106,6 +1076,8 @@ class _HomeScreenState extends State<HomeScreen>
       onExpand: _showExpandedPlayer,
     );
   }
+
+  // EXPANDED MUSIC PLAYER
 
   void _showExpandedPlayer() {
     if (_currentSongIndex == null) return;
@@ -1119,11 +1091,13 @@ class _HomeScreenState extends State<HomeScreen>
           builder: (context, setSheetState) {
             final song = songs[_currentSongIndex!];
 
-            final actualDuration = _audioDuration.inMilliseconds > 0
-                ? _audioDuration.inMilliseconds / 1000
-                : 65.0;
+            final actualDuration =
+                _audioDuration.inMilliseconds > 0
+                    ? _audioDuration.inMilliseconds / 1000
+                    : 65.0;
 
-            final safeDuration = actualDuration > 0 ? actualDuration : 1.0;
+            final safeDuration =
+                actualDuration > 0 ? actualDuration : 1.0;
 
             return Container(
               width: double.infinity,
@@ -1145,6 +1119,8 @@ class _HomeScreenState extends State<HomeScreen>
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
+                    // HEADER
+
                     Row(
                       children: [
                         IconButton(
@@ -1169,15 +1145,25 @@ class _HomeScreenState extends State<HomeScreen>
                         const SizedBox(width: 48),
                       ],
                     ),
+
                     const SizedBox(height: 20),
+
+                    // ALBUM ARTWORK
+
                     AspectRatio(
                       aspectRatio: 1,
                       child: ClipRRect(
                         borderRadius: BorderRadius.circular(24),
-                        child: _buildArtwork(song['artwork'] ?? 'neon'),
+                        child: _buildArtwork(
+                          song['artwork'] ?? 'neon',
+                        ),
                       ),
                     ),
+
                     const SizedBox(height: 26),
+
+                    // SONG TITLE
+
                     Align(
                       alignment: Alignment.centerLeft,
                       child: Text(
@@ -1191,38 +1177,45 @@ class _HomeScreenState extends State<HomeScreen>
                         ),
                       ),
                     ),
+
                     const SizedBox(height: 6),
+
                     Align(
                       alignment: Alignment.centerLeft,
                       child: Text(
                         'With Sara',
-                        style: TextStyle(color: secondaryText, fontSize: 14),
+                        style: TextStyle(
+                          color: secondaryText,
+                          fontSize: 14,
+                        ),
                       ),
                     ),
+
                     const SizedBox(height: 22),
+
+                    // LIVE PROGRESS SLIDER
+
                     StreamBuilder<Duration>(
                       stream: _audioService.positionStream,
                       initialData: _audioService.currentPosition,
                       builder: (context, positionSnapshot) {
                         final currentPosition =
-                            positionSnapshot.data?.inMilliseconds.toDouble() ??
-                            0;
+                            positionSnapshot.data?.inMilliseconds
+                                    .toDouble() ??
+                                0;
 
-                        final currentSeconds = (currentPosition / 1000).clamp(
-                          0.0,
-                          safeDuration,
-                        );
+                        final currentSeconds =
+                            (currentPosition / 1000)
+                                .clamp(0.0, safeDuration);
 
                         return SliderTheme(
                           data: SliderTheme.of(context).copyWith(
                             activeTrackColor: AppColors.primary,
-                            inactiveTrackColor: secondaryText.withValues(
-                              alpha: 0.25,
-                            ),
+                            inactiveTrackColor:
+                                secondaryText.withValues(alpha: 0.25),
                             thumbColor: AppColors.orange,
-                            overlayColor: AppColors.primary.withValues(
-                              alpha: 0.12,
-                            ),
+                            overlayColor:
+                                AppColors.primary.withValues(alpha: 0.12),
                             trackHeight: 4,
                           ),
                           child: Slider(
@@ -1238,6 +1231,9 @@ class _HomeScreenState extends State<HomeScreen>
                         );
                       },
                     ),
+
+                    // PLAYBACK TIME
+
                     StreamBuilder<Duration>(
                       stream: _audioService.positionStream,
                       initialData: _audioService.currentPosition,
@@ -1248,7 +1244,8 @@ class _HomeScreenState extends State<HomeScreen>
                         return Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 4),
                           child: Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            mainAxisAlignment:
+                                MainAxisAlignment.spaceBetween,
                             children: [
                               Text(
                                 _formatDuration(seconds),
@@ -1269,7 +1266,11 @@ class _HomeScreenState extends State<HomeScreen>
                         );
                       },
                     ),
+
                     const SizedBox(height: 18),
+
+                    // PLAYBACK CONTROLS
+
                     Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
@@ -1284,7 +1285,9 @@ class _HomeScreenState extends State<HomeScreen>
                             size: 38,
                           ),
                         ),
+
                         const SizedBox(width: 24),
+
                         GestureDetector(
                           onTap: () {
                             _togglePlayback();
@@ -1296,7 +1299,10 @@ class _HomeScreenState extends State<HomeScreen>
                             decoration: BoxDecoration(
                               color: AppColors.orange,
                               borderRadius: BorderRadius.circular(22),
-                              border: Border.all(color: borderColor, width: 2),
+                              border: Border.all(
+                                color: borderColor,
+                                width: 2,
+                              ),
                               boxShadow: const [
                                 BoxShadow(
                                   color: AppColors.primary,
@@ -1315,7 +1321,9 @@ class _HomeScreenState extends State<HomeScreen>
                             ),
                           ),
                         ),
+
                         const SizedBox(width: 24),
+
                         IconButton(
                           onPressed: () {
                             _changeSong(1);
@@ -1329,6 +1337,7 @@ class _HomeScreenState extends State<HomeScreen>
                         ),
                       ],
                     ),
+
                     const SizedBox(height: 12),
                   ],
                 ),
@@ -1339,6 +1348,8 @@ class _HomeScreenState extends State<HomeScreen>
       },
     );
   }
+
+  // BOTTOM NAVIGATION
 
   Widget _buildBottomNavigation() {
     final items = [
@@ -1356,7 +1367,10 @@ class _HomeScreenState extends State<HomeScreen>
         border: Border.all(color: borderColor, width: 2),
         borderRadius: BorderRadius.circular(22),
         boxShadow: const [
-          BoxShadow(color: AppColors.yellow, offset: Offset(0, 5)),
+          BoxShadow(
+            color: AppColors.yellow,
+            offset: Offset(0, 5),
+          ),
         ],
       ),
       child: Row(
@@ -1366,20 +1380,6 @@ class _HomeScreenState extends State<HomeScreen>
           return Expanded(
             child: GestureDetector(
               onTap: () {
-                if (index == 2) {
-                  _openRoomScreen();
-                  return;
-                }
-
-                if (index == 3) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Profile screen is not connected yet.'),
-                    ),
-                  );
-                  return;
-                }
-
                 setState(() {
                   _selectedTab = index;
                 });
@@ -1387,7 +1387,9 @@ class _HomeScreenState extends State<HomeScreen>
               child: Container(
                 padding: const EdgeInsets.symmetric(vertical: 9),
                 decoration: BoxDecoration(
-                  color: selected ? AppColors.yellow : Colors.transparent,
+                  color: selected
+                      ? AppColors.yellow
+                      : Colors.transparent,
                   border: selected
                       ? Border.all(color: borderColor, width: 2)
                       : null,
@@ -1398,7 +1400,9 @@ class _HomeScreenState extends State<HomeScreen>
                   children: [
                     Icon(
                       items[index]['icon'] as IconData,
-                      color: selected ? const Color(0xFF211A35) : Colors.white,
+                      color: selected
+                          ? const Color(0xFF211A35)
+                          : Colors.white,
                       size: 24,
                     ),
                     const SizedBox(height: 3),
